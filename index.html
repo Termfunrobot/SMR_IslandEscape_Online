@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SMR-404: Island Boat Escape (Online &amp; LAN Multiplayer)</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- 3D WebGL Canvas -->
+  <canvas id="glCanvas"></canvas>
+
+  <!-- Screen Effects -->
+  <div id="damageVignette" class="fx-overlay hidden"></div>
+  <div id="bloodSplatter" class="fx-overlay hidden"></div>
+  <div id="redZoneWarn" class="fx-overlay redzone-overlay hidden"><div class="rz-warn-tag" id="redZoneWarnText">🚨 คุณอยู่ในเขตเรดโซน! รีบหลบเข้าอาคารหรือออกนอกวงแดง!</div></div>
+  <div id="hitDirWrap" class="hit-dir-wrap hidden"><div id="hitDirArc" class="hit-dir-arc"></div></div>
+  <div id="healFlash" class="fx-overlay hidden"></div>
+  <div id="downedVignette" class="fx-overlay hidden"></div>
+  <div id="scopeOverlay" class="hidden">
+    <div class="scope-mask"></div>
+    <div class="scope-ring">
+      <div class="scope-h"></div>
+      <div class="scope-v"></div>
+      <div class="scope-dot"></div>
+      <div class="scope-ticks-h"></div>
+      <div class="scope-ticks-v"></div>
+      <div class="scope-label" id="scopeLabel">4X</div>
+    </div>
+  </div>
+  <div id="redDotOverlay" class="hidden">
+    <div class="rd-reticle"></div>
+  </div>
+
+  <!-- BEAUTIFUL LANDING / TITLE SCREEN (SHOWN BEFORE MAIN MENU) -->
+  <div id="splashScreen" class="screen splash-screen">
+    <div class="splash-backdrop"></div>
+    <div class="splash-scanlines"></div>
+
+    <div class="splash-topbar">
+      <div class="splash-top-left">
+        <span class="splash-dot"></span>
+        <span>FLIGHT SMR-404 • TACTICAL ISLAND WARFARE</span>
+      </div>
+      <div class="splash-top-right">
+        <button id="btnSplashControls" class="btn btn-xs splash-ghost-btn" type="button">📖 ปุ่มควบคุม</button>
+        <button id="btnSplashMusic" class="btn btn-xs splash-ghost-btn" type="button">🎵 ดนตรี: เปิด</button>
+      </div>
+    </div>
+
+    <div class="splash-hero">
+      <div class="splash-emblem" aria-hidden="true">
+        <svg viewBox="0 0 80 80" width="66" height="66">
+          <circle cx="40" cy="40" r="34" fill="none" stroke="rgba(239,68,68,0.55)" stroke-width="2" stroke-dasharray="10 6" />
+          <circle cx="40" cy="40" r="24" fill="rgba(15,23,42,0.72)" stroke="#ef4444" stroke-width="2.5" />
+          <path d="M40 12 L40 24 M40 56 L40 68 M12 40 L24 40 M56 40 L68 40" stroke="#f8fafc" stroke-width="2.5" stroke-linecap="round" />
+          <polygon points="40,25 51,47 40,42 29,47" fill="#ef4444" stroke="#ffffff" stroke-width="1.5" />
+        </svg>
+      </div>
+
+      <div class="splash-kicker">ISLAND ESCAPE • 50 VS 50 MECH &amp; TANK BATTLEFIELD</div>
+      <h1 class="splash-title">CRASH <span>SURVIVAL</span></h1>
+      <div class="splash-accent-bar"></div>
+      <p class="splash-subtitle">
+        สมรภูมิเกาะยักษ์ 2 ฝ่าย ป่าดงดิบ &amp; ภูเขาหินกั้นกลาง • หุ่นยนต์ติดไอพ่นบินได้ • กองทัพรถถัง 125mm • รถปืนใหญ่ 240mm • ลาสบอส TITAN
+      </p>
+
+      <div class="splash-features">
+        <div class="sf-card">
+          <div class="sf-ic">⚔</div>
+          <div class="sf-txt"><strong>ศึกตัดสิน 200 คิว</strong><span>ทีมเขียว vs น้ำเงิน สูงสุด 50v50</span></div>
+        </div>
+        <div class="sf-card">
+          <div class="sf-ic">🤖</div>
+          <div class="sf-txt"><strong>หุ่นยนต์ติดไอพ่นบินได้</strong><span>4 รุ่น + รถปืนใหญ่ + รถถัง 20 คัน</span></div>
+        </div>
+        <div class="sf-card">
+          <div class="sf-ic">👑</div>
+          <div class="sf-txt"><strong>ลาสบอส TITAN</strong><span>ช่วยยิงทุก 3 นาทีเมื่อครบ 100 คิว</span></div>
+        </div>
+        <div class="sf-card">
+          <div class="sf-ic">🌐</div>
+          <div class="sf-txt"><strong>ออนไลน์ &amp; LAN</strong><span>รหัส 4 หลัก • เรดโซน • สั่งทหาร</span></div>
+        </div>
+      </div>
+
+      <div class="splash-actions">
+        <button id="btnEnterMenu" class="btn splash-cta-btn" type="button">▶ เข้าสู่หน้าเมนูหลัก</button>
+        <button id="btnSplashQuickSolo" class="btn splash-sub-btn" type="button">⚡ เริ่มเล่นด่วน (20v20)</button>
+      </div>
+
+      <div class="splash-hint">กด <code>Enter</code> หรือ <code>Space</code> เพื่อเข้าสู่เมนูตั้งค่าเกม • เล่นได้ทันทีบนเบราว์เซอร์</div>
+    </div>
+  </div>
+
+  <!-- MAIN MENU / COMPACT VIEWPORT-FITTED COMMAND DECK -->
+  <div id="menuScreen" class="screen menu-screen-fit hidden">
+    <div class="menu-backdrop"></div>
+    <div class="menu-container menu-fit-container">
+      <header class="menu-topbar">
+        <div class="mt-left">
+          <button id="btnBackSplash" class="btn btn-xs mt-ghost-btn" type="button">← หน้าแรก</button>
+          <span class="brand-badge mt-badge">SMR-404</span>
+          <h1 class="mt-title">CRASH <span>SURVIVAL</span></h1>
+        </div>
+        <div class="mt-right">
+          <button id="btnOpenControls" class="btn btn-xs mt-ghost-btn" type="button">📖 ปุ่มควบคุม</button>
+          <button id="btnMenuMusic" class="btn btn-xs btn-outline music-pill-btn" type="button">🎵 ดนตรี: เปิด</button>
+          <div id="netStatusBadge" class="status-badge online">กำลังเตรียมระบบออนไลน์...</div>
+        </div>
+      </header>
+
+      <!-- Compact 2-Column Command Grid (Fits 100% cleanly on screen!) -->
+      <div class="menu-grid menu-grid-fit">
+        <!-- Left: Profile & Solo Setup -->
+        <section class="card profile-card menu-card-fit">
+          <div class="card-title-row">
+            <div class="card-title" style="margin:0">ข้อมูลผู้เล่น &amp; โหมดเล่นคนเดียว</div>
+            <span class="mini-pill-tag">เป้า 200 คิว</span>
+          </div>
+
+          <div class="prof-top-row">
+            <div class="prof-name-col">
+              <label class="field-label" for="playerNameInput">ชื่อผู้เล่น</label>
+              <input id="playerNameInput" class="input input-sm" type="text" maxlength="16" placeholder="เช่น ผู้กองต้น / Survivor" />
+            </div>
+            <div class="prof-color-col">
+              <label class="field-label">สีชุดยุทธวิธี</label>
+              <div class="color-picker color-picker-sm" id="colorPicker">
+                <button class="color-swatch active" data-color="#4d5d3b" style="--sw:#4d5d3b" title="เขียวทหาร (Olive)"></button>
+                <button class="color-swatch" data-color="#a68b5b" style="--sw:#a68b5b" title="ทรายทะเลทราย (Desert)"></button>
+                <button class="color-swatch" data-color="#166534" style="--sw:#166534" title="เขียวเรนเจอร์ (Ranger)"></button>
+                <button class="color-swatch" data-color="#2563eb" style="--sw:#2563eb" title="น้ำเงินทีมสีน้ำเงิน"></button>
+                <button class="color-swatch" data-color="#dc2626" style="--sw:#dc2626" title="แดงหน่วยกู้ภัย"></button>
+                <button class="color-swatch" data-color="#334155" style="--sw:#334155" title="ดำหน่วยรบพิเศษ"></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="team-diff-row">
+            <div class="team-col">
+              <label class="field-label">เลือกฝั่ง</label>
+              <div class="team-picker team-picker-sm" id="menuTeamPicker">
+                <button class="team-btn team-ally active" data-team="ally" type="button">
+                  <span class="team-dot ally"></span>
+                  <span><strong>ทีมเขียว</strong></span>
+                </button>
+                <button class="team-btn team-blue" data-team="blue" type="button">
+                  <span class="team-dot blue"></span>
+                  <span><strong>ทีมสีน้ำเงิน</strong></span>
+                </button>
+              </div>
+            </div>
+            <div class="diff-col">
+              <label class="field-label" for="soloDiffSelect">ความโหด (Solo)</label>
+              <select id="soloDiffSelect" class="input input-sm">
+                <option value="easy">ง่าย (Easy)</option>
+                <option value="normal" selected>ปกติ (Normal)</option>
+                <option value="hard">โหด (Hard)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="divider divider-sm"></div>
+          <div class="force-section-head">
+            <span>ตั้งค่ากองทัพ (Solo)</span>
+            <small>🟢 เขียว vs 🔵 น้ำเงิน</small>
+          </div>
+
+          <div class="force-table">
+            <div class="force-row">
+              <div class="fr-label">👥 ทหาร <small>(1–50)</small></div>
+              <div class="fr-inputs">
+                <input id="soloAllyCount" class="input fr-num ally" type="number" min="1" max="50" value="20" title="จำนวนทหารทีมเขียว" />
+                <span class="fr-vs">vs</span>
+                <input id="soloBlueCount" class="input fr-num blue" type="number" min="1" max="50" value="20" title="จำนวนทหารทีมสีน้ำเงิน" />
+              </div>
+              <div class="tc-presets fr-presets" data-target="solo">
+                <button type="button" class="tc-preset-btn" data-a="10" data-b="10">10v10</button>
+                <button type="button" class="tc-preset-btn" data-a="20" data-b="20">20v20</button>
+                <button type="button" class="tc-preset-btn" data-a="10" data-b="20">10/20</button>
+                <button type="button" class="tc-preset-btn" data-a="50" data-b="50">50v50</button>
+              </div>
+            </div>
+
+            <div class="force-row">
+              <div class="fr-label">🤖 หุ่นบิน <small>(4–12)</small></div>
+              <div class="fr-inputs">
+                <input id="soloAllyMechCount" class="input fr-num ally" type="number" min="4" max="12" value="4" title="จำนวนหุ่นยนต์ทีมเขียว" />
+                <span class="fr-vs">vs</span>
+                <input id="soloBlueMechCount" class="input fr-num blue" type="number" min="4" max="12" value="4" title="จำนวนหุ่นยนต์ทีมสีน้ำเงิน" />
+              </div>
+              <div class="tc-presets fr-presets" data-target="solo_mech">
+                <button type="button" class="tc-preset-btn" data-a="4" data-b="4">4v4</button>
+                <button type="button" class="tc-preset-btn" data-a="6" data-b="6">6v6</button>
+                <button type="button" class="tc-preset-btn" data-a="8" data-b="8">8v8</button>
+                <button type="button" class="tc-preset-btn" data-a="12" data-b="12">12v12</button>
+              </div>
+            </div>
+
+            <div class="force-row">
+              <div class="fr-label">🪖 รถถัง <small>(2–20)</small></div>
+              <div class="fr-inputs">
+                <input id="soloAllyTankCount" class="input fr-num ally" type="number" min="2" max="20" value="2" title="จำนวนรถถังทีมเขียว" />
+                <span class="fr-vs">vs</span>
+                <input id="soloBlueTankCount" class="input fr-num blue" type="number" min="2" max="20" value="2" title="จำนวนรถถังทีมสีน้ำเงิน" />
+              </div>
+              <div class="tc-presets fr-presets" data-target="solo_tank">
+                <button type="button" class="tc-preset-btn" data-a="2" data-b="2">2v2</button>
+                <button type="button" class="tc-preset-btn" data-a="5" data-b="5">5v5</button>
+                <button type="button" class="tc-preset-btn" data-a="10" data-b="10">10v10</button>
+                <button type="button" class="tc-preset-btn" data-a="20" data-b="20">20v20</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="menu-extra-strip">
+            <span>🚚 รถปืนใหญ่ 240mm ฝั่งละ 1 คัน</span>
+            <span>👑 ลาสบอสเมื่ออีกฝ่ายครบ 100 คิว</span>
+          </div>
+
+          <button id="btnSoloStart" class="btn btn-primary btn-lg menu-start-btn">▶ เริ่มเล่นคนเดียว (SOLO)</button>
+        </section>
+
+        <!-- Right: Online Web & LAN Multiplayer -->
+        <section class="card lan-card menu-card-fit">
+          <div class="lan-tabs lan-tabs-sm">
+            <button id="tabOnline" class="lan-tab active" type="button">🌐 ออนไลน์ผ่านเว็บ (รหัส 4 หลัก)</button>
+            <button id="tabLanMode" class="lan-tab" type="button">📡 หาห้อง LAN (ออฟไลน์)</button>
+          </div>
+
+          <!-- TAB 1: INSTANT WEB ONLINE MULTIPLAYER -->
+          <div id="panelOnline" class="lan-tab-panel">
+            <div class="online-hero-tip online-tip-sm">
+              <strong>ไม่ต้องลงโปรแกรม • ไม่ต้องรัน .bat!</strong> สร้างห้องแล้วบอก <strong>รหัส 4 หลัก</strong> ให้เพื่อนเข้าเล่นได้ทันทีทั้ง Wi-Fi และ 4G/5G
+            </div>
+
+            <div class="sub-panel sub-panel-sm quick-create-box">
+              <div class="sub-title" style="margin-bottom:6px">1) สร้างห้องออนไลน์ (รับรหัส 4 หลักทันที)</div>
+              <div class="form-grid-2" style="margin-bottom:6px">
+                <div>
+                  <label class="field-label" for="roomNameInput" style="margin-top:0">ชื่อห้อง</label>
+                  <input id="roomNameInput" class="input input-sm" type="text" maxlength="20" placeholder="เช่น ทีมกู้ภัยหมู่บ้าน" />
+                </div>
+                <div>
+                  <label class="field-label" for="roomDiffSelect" style="margin-top:0">ความยาก</label>
+                  <select id="roomDiffSelect" class="input input-sm">
+                    <option value="easy">ง่าย</option>
+                    <option value="normal" selected>ปกติ</option>
+                    <option value="hard">โหด</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="force-table">
+                <div class="force-row">
+                  <div class="fr-label">👥 ทหาร <small>(1–50)</small></div>
+                  <div class="fr-inputs">
+                    <input id="roomAllyCount" class="input fr-num ally" type="number" min="1" max="50" value="20" />
+                    <span class="fr-vs">vs</span>
+                    <input id="roomBlueCount" class="input fr-num blue" type="number" min="1" max="50" value="20" />
+                  </div>
+                  <div class="tc-presets fr-presets" data-target="room">
+                    <button type="button" class="tc-preset-btn" data-a="10" data-b="10">10v10</button>
+                    <button type="button" class="tc-preset-btn" data-a="20" data-b="20">20v20</button>
+                    <button type="button" class="tc-preset-btn" data-a="10" data-b="20">10/20</button>
+                    <button type="button" class="tc-preset-btn" data-a="50" data-b="50">50v50</button>
+                  </div>
+                </div>
+
+                <div class="force-row">
+                  <div class="fr-label">🤖 หุ่นบิน <small>(4–12)</small></div>
+                  <div class="fr-inputs">
+                    <input id="roomAllyMechCount" class="input fr-num ally" type="number" min="4" max="12" value="4" />
+                    <span class="fr-vs">vs</span>
+                    <input id="roomBlueMechCount" class="input fr-num blue" type="number" min="4" max="12" value="4" />
+                  </div>
+                  <div class="tc-presets fr-presets" data-target="room_mech">
+                    <button type="button" class="tc-preset-btn" data-a="4" data-b="4">4v4</button>
+                    <button type="button" class="tc-preset-btn" data-a="6" data-b="6">6v6</button>
+                    <button type="button" class="tc-preset-btn" data-a="8" data-b="8">8v8</button>
+                    <button type="button" class="tc-preset-btn" data-a="12" data-b="12">12v12</button>
+                  </div>
+                </div>
+
+                <div class="force-row">
+                  <div class="fr-label">🪖 รถถัง <small>(2–20)</small></div>
+                  <div class="fr-inputs">
+                    <input id="roomAllyTankCount" class="input fr-num ally" type="number" min="2" max="20" value="2" />
+                    <span class="fr-vs">vs</span>
+                    <input id="roomBlueTankCount" class="input fr-num blue" type="number" min="2" max="20" value="2" />
+                  </div>
+                  <div class="tc-presets fr-presets" data-target="room_tank">
+                    <button type="button" class="tc-preset-btn" data-a="2" data-b="2">2v2</button>
+                    <button type="button" class="tc-preset-btn" data-a="5" data-b="5">5v5</button>
+                    <button type="button" class="tc-preset-btn" data-a="10" data-b="10">10v10</button>
+                    <button type="button" class="tc-preset-btn" data-a="20" data-b="20">20v20</button>
+                  </div>
+                </div>
+              </div>
+
+              <button id="btnQuickCreate" class="btn btn-primary btn-lg" type="button" style="margin-top:8px;padding:10px 14px">⚡ สร้างห้องออนไลน์ทันที (รับรหัส 4 หลัก)</button>
+            </div>
+
+            <div class="sub-panel sub-panel-sm join-online-box" style="margin-bottom:0">
+              <div class="sub-title" style="margin-bottom:6px">2) เข้าห้องเพื่อนด้วยรหัส 4 หลัก</div>
+              <div class="inline-row">
+                <input id="joinCodeInput" class="input code-input" type="text" inputmode="numeric" maxlength="4" placeholder="1234" style="padding:7px 10px" />
+                <button id="btnJoinByCode" class="btn btn-dark btn-join-big" type="button" style="padding:9px 14px">▶ เข้าร่วมห้องออนไลน์</button>
+              </div>
+              <div id="onlineProgressMsg" class="online-progress hidden"></div>
+            </div>
+          </div>
+
+          <!-- TAB 2: OFFLINE LAN MODE -->
+          <div id="panelLanMode" class="lan-tab-panel hidden">
+            <div id="lanOfflineTip" class="info-banner info-banner-sm hidden">
+              <strong>LAN ออฟไลน์:</strong> เครื่องหลักเปิด <code>START_LAN.bat</code> — ถ้ามีเน็ตใช้แท็บ <strong>🌐 ออนไลน์ผ่านเว็บ</strong> ได้ทันที
+            </div>
+
+            <div class="sub-panel sub-panel-sm">
+              <div class="sub-title-row" style="margin-bottom:5px">
+                <div class="sub-title" style="margin:0">ค้นหาห้องในวง Wi-Fi / LAN (<span id="roomsCountBadge">0</span>)</div>
+                <div class="inline-row" style="gap:4px">
+                  <input id="roomFilterInput" class="input input-xs filter-input" type="text" placeholder="กรอง..." style="width:92px" />
+                  <button id="btnRefreshRooms" class="btn btn-xs btn-outline" type="button">↻</button>
+                </div>
+              </div>
+              <div class="inline-row" style="margin-bottom:6px;gap:6px">
+                <select id="lanSubnetSelect" class="input input-sm" style="flex:1;min-width:110px">
+                  <option value="auto" selected>สแกน LAN อัตโนมัติ</option>
+                  <option value="192.168.1">192.168.1.x</option>
+                  <option value="192.168.0">192.168.0.x</option>
+                  <option value="172.20.10">172.20.10.x (iPhone)</option>
+                  <option value="192.168.43">192.168.43.x (Android)</option>
+                  <option value="10.0.0">10.0.0.x</option>
+                </select>
+                <button id="btnScanLan" class="btn btn-primary btn-xs" type="button" style="padding:7px 11px">🔍 ค้นหา</button>
+                <input id="serverUrlInput" class="input input-sm" type="text" placeholder="IP เพื่อน" style="width:112px"/>
+                <button id="btnConnectServer" class="btn btn-outline btn-xs" type="button" style="padding:7px 9px">เชื่อม</button>
+              </div>
+              <div id="lanScanBarWrap" class="scan-bar-wrap hidden">
+                <div class="scan-track"><div id="lanScanFill" class="scan-fill" style="width:0%"></div></div>
+                <div id="lanScanStatus" class="scan-status">กำลังสแกน...</div>
+              </div>
+              <div id="roomsList" class="rooms-list rooms-list-sm">
+                <div class="empty-msg" style="padding:10px 6px">กด "🔍 ค้นหา" หรือสร้างห้อง LAN ด้านล่าง</div>
+              </div>
+            </div>
+
+            <div class="sub-panel sub-panel-sm" style="margin-bottom:0">
+              <div class="sub-title" style="margin-bottom:5px">สร้างห้อง LAN ใหม่</div>
+              <div class="form-grid-2" style="margin-bottom:5px">
+                <input id="lanRoomNameInput" class="input input-sm" type="text" maxlength="20" placeholder="ชื่อห้อง LAN เช่น ห้องเรียน" />
+                <select id="lanRoomDiffSelect" class="input input-sm">
+                  <option value="easy">ง่าย</option>
+                  <option value="normal" selected>ปกติ</option>
+                  <option value="hard">โหด</option>
+                </select>
+              </div>
+              <div class="force-table">
+                <div class="force-row">
+                  <div class="fr-label">👥 ทหาร <small>(1–50)</small></div>
+                  <div class="fr-inputs">
+                    <input id="lanAllyCount" class="input fr-num ally" type="number" min="1" max="50" value="20" />
+                    <span class="fr-vs">vs</span>
+                    <input id="lanBlueCount" class="input fr-num blue" type="number" min="1" max="50" value="20" />
+                  </div>
+                  <div class="tc-presets fr-presets" data-target="lan">
+                    <button type="button" class="tc-preset-btn" data-a="10" data-b="10">10v10</button>
+                    <button type="button" class="tc-preset-btn" data-a="20" data-b="20">20v20</button>
+                    <button type="button" class="tc-preset-btn" data-a="50" data-b="50">50v50</button>
+                  </div>
+                </div>
+                <div class="force-row">
+                  <div class="fr-label">🤖 หุ่นบิน <small>(4–12)</small></div>
+                  <div class="fr-inputs">
+                    <input id="lanAllyMechCount" class="input fr-num ally" type="number" min="4" max="12" value="4" />
+                    <span class="fr-vs">vs</span>
+                    <input id="lanBlueMechCount" class="input fr-num blue" type="number" min="4" max="12" value="4" />
+                  </div>
+                  <div class="tc-presets fr-presets" data-target="lan_mech">
+                    <button type="button" class="tc-preset-btn" data-a="4" data-b="4">4v4</button>
+                    <button type="button" class="tc-preset-btn" data-a="8" data-b="8">8v8</button>
+                    <button type="button" class="tc-preset-btn" data-a="12" data-b="12">12v12</button>
+                  </div>
+                </div>
+                <div class="force-row">
+                  <div class="fr-label">🪖 รถถัง <small>(2–20)</small></div>
+                  <div class="fr-inputs">
+                    <input id="lanAllyTankCount" class="input fr-num ally" type="number" min="2" max="20" value="2" />
+                    <span class="fr-vs">vs</span>
+                    <input id="lanBlueTankCount" class="input fr-num blue" type="number" min="2" max="20" value="2" />
+                  </div>
+                  <div class="tc-presets fr-presets" data-target="lan_tank">
+                    <button type="button" class="tc-preset-btn" data-a="2" data-b="2">2v2</button>
+                    <button type="button" class="tc-preset-btn" data-a="10" data-b="10">10v10</button>
+                    <button type="button" class="tc-preset-btn" data-a="20" data-b="20">20v20</button>
+                  </div>
+                </div>
+              </div>
+              <button id="btnCreateRoom" class="btn btn-dark" type="button" style="width:100%;margin-top:6px;padding:8px 12px">+ สร้างห้อง LAN บนเซิร์ฟเวอร์เครื่องนี้</button>
+            </div>
+          </div>
+
+          <div id="lanUrlFooter" class="lan-url-footer hidden" style="margin-top:6px"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONTROLS GUIDE MODAL (Accessible from Splash & Main Menu) -->
+  <div id="controlsModal" class="overlay-modal hidden" style="z-index:80">
+    <div class="modal-card controls-modal-card">
+      <div class="modal-head">
+        <h3>📖 คู่มือปุ่มควบคุม &amp; ยุทธวิธี (SMR-404)</h3>
+        <button id="btnCloseControls" class="btn btn-xs btn-outline" type="button">✕</button>
+      </div>
+      <div class="controls-grid-3">
+        <div class="ctrl-col">
+          <h4>🪖 ทหารเดินเท้า (PUBG Style)</h4>
+          <ul>
+            <li><code>W A S D</code> เดิน • <code>Shift</code> วิ่ง • <code>Space</code> กระโดด</li>
+            <li><code>C</code> ย่อตัว • <code>Z</code> หมอบพรางตัวในหญ้า</li>
+            <li><code>Q / E</code> เอียงตัวเล็ง • <code>Alt</code> มองรอบตัว</li>
+            <li><code>คลิกซ้าย</code> ยิง • <code>คลิกขวา</code> ซูม/ADS</li>
+            <li><code>R</code> รีโหลด • <code>B</code> ออโต้/ทีละนัด • <code>V</code> TPP/FPP</li>
+            <li><code>1–3</code> ปืน • <code>4</code> ใช้ยา • <code>G</code> ระเบิดมือ • <code>F</code> เก็บ/ชุบ</li>
+          </ul>
+        </div>
+        <div class="ctrl-col">
+          <h4>🤖 หุ่นยนต์บินได้ &amp; 🪖 รถถัง</h4>
+          <ul>
+            <li><code>F</code> ขึ้น/ลงหุ่นยนต์ รถถัง หรือรถปืนใหญ่</li>
+            <li><code>W A S D</code> เคลื่อนที่เหมือนคน • <code>Shift</code> พุ่งเร็ว</li>
+            <li><code>Space ค้าง</code> จุดไอพ่นบินขึ้นฟ้า (ข้ามภูเขาได้)</li>
+            <li><code>ปล่อย Space</code> ค่อยๆ ลอยร่อนลงมาอย่างนุ่มนวล</li>
+            <li><code>C ค้าง</code> ลดระดับลงจอดเร็ว • <code>Q / E</code> เอียงยิง</li>
+            <li><code>คลิกซ้าย</code> ปืนใหญ่ / พลาสมา • <code>คลิกขวา</code> สโคป</li>
+          </ul>
+        </div>
+        <div class="ctrl-col">
+          <h4>🎯 คำสั่งยุทธวิธี &amp; ทีม</h4>
+          <ul>
+            <li><code>Shift + คลิกซ้าย</code> ปักลูกศรสั่งทหารที่เห็นไปป้องกัน</li>
+            <li><code>X</code> หรือ <code>M</code> เปิดแผนที่ใหญ่ &amp; คลิกสั่งเรดโซน</li>
+            <li><code>Tab</code> ดูตารางคะแนน • <code>Enter</code> แชททีม</li>
+            <li><code>N</code> เปิด/ปิดดนตรีประกอบ • <code>Esc</code> พักเกม</li>
+            <li>⛰ ภูเขาหินกั้นกลาง: ใช้หุ่นยนต์/รถถัง/RPG ยิงเปิดทาง</li>
+            <li>👑 ลาสบอส TITAN: ออกช่วยทุก 3 นาทีเมื่ออีกฝ่ายครบ 100 คิว</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROOM LOBBY SCREEN -->
+  <div id="lobbyScreen" class="screen hidden">
+    <div class="menu-backdrop"></div>
+    <div class="lobby-card card">
+      <div class="lobby-top">
+        <div>
+          <div id="lobbyModeBadge" class="brand-badge">ห้องรอเริ่มเกม (ONLINE LOBBY)</div>
+          <h2 id="lobbyRoomName" class="lobby-title">ห้องกู้ภัย</h2>
+          <div id="lobbyMeta" class="lobby-meta">ระดับ: ปกติ • สูงสุด 8 คน</div>
+          <div class="invite-box">
+            <div id="lobbyInviteLabel" class="invite-label">บอกรหัสห้อง 4 หลัก หรือส่งลิงก์ให้เพื่อนเข้าห้องนี้:</div>
+            <div class="inline-row">
+              <input id="lobbyInviteUrl" class="input invite-input" type="text" readonly />
+              <button id="btnCopyInvite" class="btn btn-xs btn-primary" type="button">📋 คัดลอก</button>
+            </div>
+          </div>
+        </div>
+        <div class="lobby-share-right">
+          <div class="code-box">
+            <div class="code-label">รหัสเข้าห้อง</div>
+            <div id="lobbyRoomCode" class="code-value">----</div>
+          </div>
+          <div id="lobbyQrBox" class="qr-box" title="สแกนเพื่อเข้าห้อง">
+            <canvas id="lobbyQrCanvas" width="124" height="124"></canvas>
+            <div id="lobbyQrCaption" class="qr-caption">สแกนเข้าห้องทันที</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="lobby-team-bar">
+        <span class="lobby-team-label">เลือกฝั่งของคุณในห้องนี้:</span>
+        <div class="lobby-team-btns">
+          <button id="btnLobbyTeamAlly" class="team-btn team-ally active" type="button">🟢 ทีมเขียว (<span id="lobbyAllyCount">0</span>)</button>
+          <button id="btnLobbyTeamBlue" class="team-btn team-blue" type="button">🔵 ทีมสีน้ำเงิน (<span id="lobbyBlueCount">0</span>)</button>
+        </div>
+      </div>
+
+      <div class="lobby-counts-bar">
+        <span class="lobby-team-label">จำนวนกำลังรบแต่ละทีม (1–50):</span>
+        <div class="lobby-counts-inputs">
+          <label class="lc-pill ally">🟢 เขียว <input id="lobbyAllyTotalInput" class="input lc-num" type="number" min="1" max="50" value="20" /></label>
+          <span class="lc-vs">VS</span>
+          <label class="lc-pill blue">🔵 น้ำเงิน <input id="lobbyBlueTotalInput" class="input lc-num" type="number" min="1" max="50" value="20" /></label>
+          <span id="lobbyCountsHostNote" class="lc-note">หัวหน้าห้องปรับได้</span>
+        </div>
+        <div class="lobby-counts-inputs" style="width:100%;margin-top:4px;padding-top:6px;border-top:1px dashed #e2e8f0">
+          <span class="lobby-team-label" style="font-size:12px">หุ่นยนต์ (4–12 ตัว):</span>
+          <label class="lc-pill ally">🤖 เขียว <input id="lobbyAllyMechInput" class="input lc-num" type="number" min="4" max="12" value="4" /></label>
+          <span class="lc-vs">VS</span>
+          <label class="lc-pill blue">🤖 น้ำเงิน <input id="lobbyBlueMechInput" class="input lc-num" type="number" min="4" max="12" value="4" /></label>
+          <span class="lc-note">+ 🚚 รถปืนใหญ่ 1 คัน</span>
+        </div>
+        <div class="lobby-counts-inputs" style="width:100%;margin-top:4px;padding-top:6px;border-top:1px dashed #e2e8f0">
+          <span class="lobby-team-label" style="font-size:12px">รถถัง (2–20 คัน):</span>
+          <label class="lc-pill ally">🪖 เขียว <input id="lobbyAllyTankInput" class="input lc-num" type="number" min="2" max="20" value="2" /></label>
+          <span class="lc-vs">VS</span>
+          <label class="lc-pill blue">🪖 น้ำเงิน <input id="lobbyBlueTankInput" class="input lc-num" type="number" min="2" max="20" value="2" /></label>
+          <span class="lc-note">เกราะโลหะสีประจำทีม</span>
+        </div>
+      </div>
+
+      <div id="lobbyPlayersGrid" class="players-grid"></div>
+
+      <div class="lobby-chat">
+        <div id="lobbyChatLog" class="chat-log"></div>
+        <div class="inline-row">
+          <input id="lobbyChatInput" class="input" type="text" maxlength="120" placeholder="พิมพ์ข้อความถึงเพื่อนในห้องแล้วกด Enter..." />
+          <button id="btnLobbySend" class="btn btn-outline" type="button">ส่ง</button>
+        </div>
+      </div>
+
+      <div class="lobby-actions">
+        <button id="btnLeaveRoom" class="btn btn-outline" type="button">← ออกจากห้อง</button>
+        <div class="lobby-right-actions">
+          <button id="btnToggleReady" class="btn btn-dark" type="button">พร้อม (READY)</button>
+          <button id="btnHostStart" class="btn btn-primary btn-lg hidden" type="button">▶ เริ่มเกมเลย</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACTIVE HUD -->
+  <div id="hud" class="hidden">
+    <!-- Top Left: Minimap -->
+    <div class="hud-top-left">
+      <div class="minimap-wrap">
+        <canvas id="minimapCanvas" width="160" height="160"></canvas>
+        <div class="minimap-badge" id="poiLabel">จุดเครื่องบินตก</div>
+      </div>
+      <div class="compass-bar">
+        <span id="compassDir">N</span>
+        <span id="compassDeg">0°</span>
+        <span id="camModeTag">TPP</span>
+      </div>
+    </div>
+
+    <!-- Top Center: Wave / Objective / Rescue -->
+    <div class="hud-top-center">
+      <div class="obj-bar">
+        <div class="obj-pill ally-pill" id="hudAllyPill"><span id="hudAllyLabel">ทีมเขียว (คุณ)</span> <strong id="hudParts">0/200</strong> คิว (<span id="hudAllyAlive">0</span>)</div>
+        <div class="obj-pill blue-pill" id="hudBluePill"><span id="hudBlueLabel">ทีมสีน้ำเงิน</span> <strong id="hudBlueParts">0/200</strong> คิว (<span id="hudBlueAlive">0</span>)</div>
+        <div class="obj-pill wave-pill">มอนสเตอร์ <strong id="hudMonsters">0</strong></div>
+        <div class="obj-pill tank-pill" id="hudTankPill">หุ่น/รถถังฐาน <strong id="hudTankInfo">7/7 ว่าง</strong></div>
+        <div class="obj-pill rz-pill" id="hudRedZonePill" title="กด X หรือ M เพื่อคลิกเลือกจุดเรดโซนบนแผนที่">🔴 เรดโซน [X/M] <strong id="hudRedZoneVal">พร้อมสั่ง!</strong></div>
+        <div class="obj-pill boss-pill hidden" id="hudBossPill">👑 ลาสบอส <strong id="hudBossVal">พร้อม!</strong></div>
+        <div class="obj-pill" id="hudGoalPill"><strong id="hudGoalText">เป้าหมาย: 200 คิว</strong></div>
+        <div class="obj-pill timer-pill hidden" id="hudBeaconPill"><span id="hudBeaconLabel">ออกเรือใน</span> <strong id="hudBeaconTimer">25</strong>s</div>
+      </div>
+      <div id="hudBanner" class="hud-banner hidden"></div>
+    </div>
+
+    <!-- Top Right: Kill Feed & Squad -->
+    <div class="hud-top-right">
+      <div class="top-stats-mini">
+        <span>ฆ่า <strong id="hudKills">0</strong></span>
+        <span>คะแนน <strong id="hudScore">0</strong></span>
+        <span id="hudPingWrap" class="hidden">PING <strong id="hudPing">-</strong>ms</span>
+      </div>
+      <div id="squadPanel" class="squad-panel hidden"></div>
+      <div id="killFeed" class="kill-feed"></div>
+    </div>
+
+    <!-- Center Crosshair & Hitmarker -->
+    <div id="crosshair" class="crosshair">
+      <div class="ch-line ch-top"></div>
+      <div class="ch-line ch-bot"></div>
+      <div class="ch-line ch-left"></div>
+      <div class="ch-line ch-right"></div>
+      <div class="ch-dot"></div>
+    </div>
+    <div id="hitmarker" class="hitmarker hidden">
+      <span></span><span></span><span></span><span></span>
+    </div>
+    <div id="interactPrompt" class="interact-prompt hidden"></div>
+    <div id="actionProgress" class="action-progress hidden">
+      <div id="actionProgressLabel">กำลังรีโหลด...</div>
+      <div class="prog-track"><div id="actionProgressFill" class="prog-fill"></div></div>
+    </div>
+
+    <!-- Downed Banner -->
+    <div id="downedBanner" class="downed-banner hidden">
+      <strong>คุณล้มลง! (DOWNED)</strong> — รอเพื่อนมากด <code>F</code> ชุบชีวิต (<span id="bleedOutTime">30</span>s)
+    </div>
+    <!-- Instant-Return Bunker Recovery Countdown Banner -->
+    <div id="respawnBanner" class="downed-banner respawn-banner hidden">
+      <strong id="respawnTitle">กลับมาที่บังเกอร์จุดเริ่มต้นแล้ว!</strong> หยิบปืน/เกราะได้ทันที • ประตูออกรบเปิดใน <span id="respawnTimeVal">10</span> วิ (<span id="respawnNextNote">ตายครั้งถัดไป 15 วิ</span>)
+    </div>
+
+    <!-- Damage Indicator Arcs -->
+    <div id="playerLabels"></div>
+    <div id="damageNumbers"></div>
+
+    <!-- Bottom Left: Compact Mech Status + Vitals (never blocks center view!) -->
+    <div class="hud-bottom-left">
+      <div id="tankHudBar" class="tank-hud-bar hidden">
+        <div class="tank-hud-top">
+          <span class="tank-hud-title" id="tankHudTitle">🤖 ออปติมัส</span>
+          <span class="tank-hud-hp"><strong id="tankHpVal">1050/1050</strong></span>
+        </div>
+        <div class="tank-hp-track"><div id="tankHpFill" class="tank-hp-fill" style="width:100%"></div></div>
+        <div class="tank-hud-sub">
+          <span class="tank-hud-cd" id="tankCannonState">พร้อมยิง</span>
+          <span class="tank-hud-exit"><code>F</code> ลงหุ่น</span>
+        </div>
+      </div>
+      <div class="stance-badges">
+        <span id="stanceBadge" class="badge-chip">ยืน</span>
+        <span id="stealthBadge" class="badge-chip stealth-chip hidden">🌿 พรางตัวในหญ้า</span>
+        <span id="leanBadge" class="badge-chip hidden">เอียง</span>
+        <span id="fireModeBadge" class="badge-chip">AUTO</span>
+        <span id="scopeBadge" class="badge-chip hidden">4X</span>
+      </div>
+      <div class="vitals-card">
+        <div class="vital-row">
+          <span class="vital-icon">🛡</span>
+          <div class="bar-bg"><div id="armorBar" class="bar-fill armor-fill" style="width:0%"></div></div>
+          <span class="vital-val" id="armorText">0</span>
+          <span class="vest-lv" id="vestLvText"></span>
+        </div>
+        <div class="vital-row">
+          <span class="vital-icon">♥</span>
+          <div class="bar-bg"><div id="hpBar" class="bar-fill hp-fill" style="width:100%"></div></div>
+          <span class="vital-val" id="hpText">100</span>
+        </div>
+        <div class="vital-row small-row">
+          <span class="vital-icon">⚡</span>
+          <div class="bar-bg"><div id="stamBar" class="bar-fill stam-fill" style="width:100%"></div></div>
+          <span class="vital-val" id="stamText">100</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Center: Weapon Slots -->
+    <div class="hud-bottom-center">
+      <div class="slot-card" id="slot0"><span class="slot-key">1</span><span class="slot-name" id="slot0Name">-</span></div>
+      <div class="slot-card" id="slot1"><span class="slot-key">2</span><span class="slot-name" id="slot1Name">-</span></div>
+      <div class="slot-card" id="slot2"><span class="slot-key">3</span><span class="slot-name" id="slot2Name">P1911</span></div>
+      <div class="slot-card med-slot" id="slot3"><span class="slot-key">4</span><span class="slot-name" id="slot3Name">ยา x1</span></div>
+      <div class="slot-card gren-slot" id="slot4"><span class="slot-key">G</span><span class="slot-name" id="slot4Name">ระเบิด x3</span></div>
+    </div>
+
+    <!-- Bottom Right: Active Weapon Ammo -->
+    <div class="hud-bottom-right">
+      <div class="weapon-card">
+        <div class="weapon-title" id="hudWeaponName">P1911</div>
+        <div class="ammo-readout">
+          <span class="ammo-mag" id="hudAmmoMag">12</span>
+          <span class="ammo-sep">/</span>
+          <span class="ammo-res" id="hudAmmoRes">48</span>
+        </div>
+        <div class="ammo-sub" id="hudAmmoType">.45 / 9mm • [B] โหมดยิง • [R] รีโหลด</div>
+      </div>
+    </div>
+
+    <!-- Chat Overlay -->
+    <div id="gameChatWrap" class="game-chat-wrap">
+      <div id="gameChatLog" class="game-chat-log"></div>
+      <input id="gameChatInput" class="input hidden" type="text" maxlength="120" placeholder="กด Enter ส่งข้อความ..." />
+    </div>
+
+    <!-- Lock Pointer Hint -->
+    <div id="clickToAimHint" class="click-hint">
+      คลิกที่หน้าจอเกมเพื่อล็อกเมาส์และควบคุมแบบ PUBG (กด <code>Esc</code> เพื่อเปิดเมนู)
+    </div>
+
+    <!-- Mobile / Touch Fallback -->
+    <div id="touchControls" class="hidden">
+      <div id="touchMove" class="touch-pad"></div>
+      <div class="touch-btns">
+        <button id="tFire" class="t-btn t-fire">ยิง</button>
+        <button id="tAds" class="t-btn">ซูม</button>
+        <button id="tJump" class="t-btn">โดด</button>
+        <button id="tReload" class="t-btn">R</button>
+        <button id="tPickup" class="t-btn">F</button>
+        <button id="tCrouch" class="t-btn">ย่อ</button>
+        <button id="tGrenade" class="t-btn t-gren">ระเบิด</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BIG MAP OVERLAY (M) -->
+  <div id="bigMapOverlay" class="overlay-modal hidden">
+    <div class="modal-card map-modal">
+      <div class="modal-head">
+        <h3>แผนที่เกาะ &amp; สั่งเรดโซนทีมคุณ (คลิกจุดบนแผนที่ • กด M/X ปิด)</h3>
+        <button id="btnCloseMap" class="btn btn-xs btn-outline">✕</button>
+      </div>
+      <div class="map-layout">
+        <div class="big-map-col">
+          <div id="mapRedZoneBanner" class="map-rz-banner ready">🎯 เรดโซนทีมคุณพร้อมสั่ง! คลิกจุดบนแผนที่เพื่อเลือกเป้าหมายทิ้งระเบิด (15 วิ)</div>
+          <canvas id="bigMapCanvas" width="480" height="480"></canvas>
+        </div>
+        <div class="parts-side-panel">
+          <div class="parts-panel-title">ศึกตัดสิน 200 คิว (<span id="mapPartsCount">0 - 0</span>)</div>
+          <div id="mapPartsChecklist" class="parts-checklist"></div>
+          <div class="dock-note">
+            <strong>กติกาแพ้–ชนะ:</strong> ทีมใดสังหารฝ่ายตรงข้ามครบ <strong>200 คิว</strong> ก่อนชนะทันที!<br/>
+            <strong>โซนเกิด &amp; ป้อมประภาคาร:</strong> วงกลมเขียว/น้ำเงินรอบบังเกอร์เป็นเขตห้ามฝ่ายตรงข้ามเข้า มีป้อมประภาคาร 2 ป้อมต่อฐานคอยยิงจรวด RPG สกัดศัตรูที่เข้าใกล้ (ระยะ 78 ม.)
+          </div>
+        </div>
+      </div>
+      <div class="map-legend">
+        <span><i class="dot" style="background:#ef4444"></i>จุดเครื่องบินตก</span>
+        <span><i class="dot" style="background:#f59e0b"></i>บ้าน/จุดเก็บชิ้นส่วน</span>
+        <span><i class="dot" style="background:#a855f7"></i>บังเกอร์ฐานเกิด (กองปืน)</span>
+        <span><i class="dot" style="background:#e11d48"></i>ประภาคารเหนือ</span>
+        <span><i class="dot" style="background:#22c55e"></i>ท่าเรือซ้าย/ขวา</span>
+        <span><i class="dot" style="background:#22c55e"></i>โซนเกิด+ป้อมประภาคาร</span>
+        <span><i class="dot" style="background:#78716c"></i>ภูเขาหินกั้นกลาง (ยิงเปิดทาง)</span>
+        <span><i class="dot" style="background:#ef4444"></i>เรดโซนทิ้งระเบิด</span>
+        <span><i class="dot" style="background:#facc15"></i>ลูกศรมาร์คจุดโจมตี/ป้องกัน (Shift+คลิก)</span>
+        <span><i class="dot" style="background:linear-gradient(135deg,#facc15,#ef4444)"></i>👑 หุ่นยนต์ลาสบอส (100 คิว/ทุก 3 นาที)</span>
+        <span><i class="dot" style="background:#4ade80"></i>ทหารทีมเขียว</span>
+        <span><i class="dot" style="background:#2563eb"></i>ทหารสีน้ำเงิน</span>
+        <span><i class="dot" style="background:#dc2626"></i>มอนสเตอร์ (12 ม.)</span>
+        <span><i class="dot" style="background:#f97316"></i>แอร์ดรอป (RPG-7)</span>
+        <span><i class="dot" style="background:linear-gradient(90deg,#2e9e4f 50%,#2563eb 50%)"></i>หุ่นยนต์/รถถัง/รถปืนใหญ่ (โลหะสีทีม)</span>
+        <span><i class="dot" style="background:#ffffff"></i>คุณ/เพื่อน</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCOREBOARD (Tab) -->
+  <div id="scoreboardOverlay" class="overlay-modal hidden">
+    <div class="modal-card score-modal">
+      <h3>ตารางคะแนนผู้รอดชีวิต (กด Tab ค้าง)</h3>
+      <table class="score-table">
+        <thead><tr><th>ผู้เล่น</th><th>สถานะ</th><th>HP</th><th>ฆ่า</th><th>คะแนน</th></tr></thead>
+        <tbody id="scoreboardBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- PAUSE / SETTINGS MENU (Esc) -->
+  <div id="pauseOverlay" class="overlay-modal hidden">
+    <div class="modal-card pause-modal">
+      <h2>พักเกม / ตั้งค่า</h2>
+      <label class="field-label">ความไวเมาส์: <strong id="sensVal">1.0</strong></label>
+      <input id="sensSlider" type="range" min="0.3" max="2.5" step="0.1" value="1.0" class="slider" />
+
+      <label class="field-label">เสียงเอฟเฟกต์ (ปืน/ระเบิด): <strong id="volVal">80%</strong></label>
+      <input id="volSlider" type="range" min="0" max="100" step="5" value="80" class="slider" />
+
+      <label class="field-label">ระดับเสียงดนตรีประกอบ: <strong id="musicVolVal">42%</strong></label>
+      <input id="musicVolSlider" type="range" min="0" max="100" step="2" value="42" class="slider" />
+      <label class="check-row"><input type="checkbox" id="musicChk" checked /> เปิดดนตรีประกอบ (กด N สลับได้ตลอดเวลา)</label>
+
+      <label class="field-label" for="gfxSelect">คุณภาพกราฟิก</label>
+      <select id="gfxSelect" class="input">
+        <option value="low">ลื่นสุด (เหมาะกับโน้ตบุ๊ก/ออนบอร์ด)</option>
+        <option value="med" selected>สมดุล (แนะนำ)</option>
+        <option value="high">คมชัดสูง</option>
+      </select>
+
+      <label class="check-row"><input type="checkbox" id="autoPickupChk" checked /> เก็บกระสุนอัตโนมัติเมื่อเดินผ่าน</label>
+      <label class="check-row"><input type="checkbox" id="invertYChk" /> กลับแกน Y เมาส์</label>
+
+      <div class="pause-btns">
+        <button id="btnResume" class="btn btn-primary btn-lg">▶ เล่นต่อ</button>
+        <button id="btnRespawnFix" class="btn btn-outline">↻ แก้ติดบั๊กกลับจุดเกิด</button>
+        <button id="btnQuitToMenu" class="btn btn-dark">← กลับหน้าหลัก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER / VICTORY SCREEN -->
+  <div id="endOverlay" class="overlay-modal hidden">
+    <div class="modal-card end-modal">
+      <div id="endBadge" class="brand-badge">ภารกิจสิ้นสุด</div>
+      <h2 id="endTitle">รอดชีวิตแล้ว!</h2>
+      <p id="endReason" class="end-reason"></p>
+      <div class="end-stats">
+        <div class="end-stat"><span id="endWave">0 - 0</span><label>คิวทีม (เป้า 200)</label></div>
+        <div class="end-stat"><span id="endKills">0</span><label>กำจัดมอนสเตอร์</label></div>
+        <div class="end-stat"><span id="endScore">0</span><label>คะแนน</label></div>
+      </div>
+      <table class="score-table" id="endScoreTableWrap">
+        <thead><tr><th>ผู้เล่น</th><th>ฆ่า</th><th>คะแนน</th></tr></thead>
+        <tbody id="endScoreBody"></tbody>
+      </table>
+      <div class="pause-btns">
+        <button id="btnPlayAgain" class="btn btn-primary btn-lg">▶ เล่นใหม่อีกครั้ง</button>
+        <button id="btnEndToMenu" class="btn btn-outline">← กลับหน้าหลัก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts (pure offline, zero external CDN dependencies) -->
+  <script src="js/math.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/weapons.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" async></script>
+  <script src="js/net.js"></script>
+  <script src="js/qr.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
